@@ -8,6 +8,8 @@ from studies.models import Subject, Chapter
 from .models import Goal, DailyTask
 from .pagination import TaskPagination
 from .serializers import GoalSerializer, DailyTaskSerializer
+
+
 class GoalViewSet(viewsets.ModelViewSet):
 
     serializer_class = GoalSerializer
@@ -18,6 +20,41 @@ class GoalViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+@action(detail=True, methods=["get"])
+def progress(self, request, pk=None):
+
+    goal = self.get_object()
+
+    total_tasks = goal.tasks.count()
+
+    completed_tasks = goal.tasks.filter(
+        is_completed=True
+    ).count()
+
+    pending_tasks = total_tasks - completed_tasks
+
+    if total_tasks > 0:
+        percentage = round(
+            (completed_tasks / total_tasks) * 100,
+            2
+        )
+    else:
+        percentage = 0
+
+    return Response({
+
+        "goal": goal.title,
+
+        "total_tasks": total_tasks,
+
+        "completed_tasks": completed_tasks,
+
+        "pending_tasks": pending_tasks,
+
+        "progress": percentage
+
+    })
 
 class DailyTaskViewSet(viewsets.ModelViewSet):
 
