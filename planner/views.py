@@ -2,9 +2,11 @@ from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from rest_framework.response import Response
+from rest_framework.decorators import action
 
 from studies.models import Subject, Chapter
 from .models import Goal, DailyTask
+from .pagination import TaskPagination
 from .serializers import GoalSerializer, DailyTaskSerializer
 class GoalViewSet(viewsets.ModelViewSet):
 
@@ -21,6 +23,22 @@ class DailyTaskViewSet(viewsets.ModelViewSet):
 
     serializer_class = DailyTaskSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = TaskPagination
+
+    # Search
+    search_fields = ["title"]
+
+    # Filter
+    filterset_fields = [
+        "priority",
+        "is_completed",
+    ]
+
+    # Ordering
+    ordering_fields = [
+        "due_date",
+        "created_at",
+    ]
 
     def get_queryset(self):
         return DailyTask.objects.filter(
@@ -29,6 +47,45 @@ class DailyTaskViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save()
+
+@action(detail=True, methods=["post"])
+def complete(self, request, pk=None):
+
+    task = self.get_object()
+
+    task.is_completed = True
+    task.save()
+
+    return Response({
+        "message": "Task marked as completed."
+    })
+
+@action(detail=True, methods=["post"])
+def pending(self, request, pk=None):
+
+    task = self.get_object()
+
+    task.is_completed = False
+
+    task.save()
+
+    return Response({
+        "message":"Task marked as pending."
+    })
+
+@action(detail=False, methods=["get"])
+def completed(self, request):
+
+    tasks = self.get_queryset().filter(
+        is_completed=True
+    )
+
+    serializer = self.get_serializer(
+        tasks,
+        many=True
+    )
+
+    return Response(serializer.data)
 
 class DashboardView(APIView):
     permission_classes = [IsAuthenticated]
